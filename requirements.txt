@@ -1,0 +1,12 @@
+# Relate is pinned — it is experimental and capabilities may change
+# between releases. See RELATE-NOTES.md. Do not float this version.
+relate-db==1.5.0
+
+# MCP server (tracegraph/mcp_server.py). Pinned <2: mcp 2.x renamed
+# FastMCP to MCPServer; the server code targets the v1 API.
+# The demo's fallback — Relate's built-in `relate serve --mcp stdio`
+# — needs no Python packages.
+mcp>=1.0,<2
+
+# Only needed to run the sample repo's test suite / ingest tests.
+pytest>=8.0
