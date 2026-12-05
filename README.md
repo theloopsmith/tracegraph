@@ -2,6 +2,15 @@
 
 **Follow a failing test to the change that broke it — through a graph.**
 
+*Not runtime tracing: TraceGraph traces a failing test through the
+codebase's own history. Trace logs follow a live request through
+production — a failing test in CI has no request and no spans, and no
+trace ever named the commit that broke the build. The usual tool,
+`git bisect`, needs a perfect pass/fail oracle at every step, re-runs
+the suite repeatedly, dies on flaky tests, and returns a bare hash
+with no reason why. TraceGraph returns ranked suspects, each with its
+evidence path.*
+
 When a test goes red, the question is never "what does the code say?"
 It's "what *changed*?" TraceGraph answers it the way a senior engineer
 does: it connects the test to the functions it exercises, those
