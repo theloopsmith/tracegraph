@@ -31,12 +31,33 @@ theme *"Context, connected."*
    the functions they exercise; `git log` becomes `Commit` nodes
    linked to the files they touched; `issues.json` becomes `Issue`
    nodes linked to what they mention.
-2. **Ask** about a failing test. One traversal —
-   `(Test)-[:EXERCISES]->(Function)-[:CHANGED_IN]->(Commit)` —
-   collects every change that touched code the test exercises.
-3. **Rank** the candidates (recency, directness, blast radius) and
-   return each with its evidence path, e.g.
+2. **Ask** about a failing test. Candidate changes are the commits
+   within four typed hops of the test; for each one, Relate's native
+   `shortestPath` finds the shortest connection from the test across
+   EXERCISES / CALLS / CHANGED_IN edges — that path is the evidence.
+3. **Rank** the candidates (recency, shortest-path proximity,
+   directness, community blast radius — see *Graph algorithms*)
+   and return each with its evidence path, e.g.
    `test_round_cents_half_up -EXERCISES-> [round_cents] -CHANGED_IN-> a1b2c3d "Refactor rounding…"`.
+
+## Graph algorithms
+
+Neo4j's Graph Data Science library does not run on Relate, so
+TraceGraph implements the two algorithms it needs over the Relate
+graph:
+
+- **Shortest path** — native Cypher. Relate's engine answers
+  `shortestPath((test)-[*]-(commit))` directly, so the evidence
+  chain is a real graph path of whatever depth the connection
+  takes (a direct change is 2 hops; a callee's change is 3), and
+  its length feeds the ranking as a proximity signal.
+- **Community detection** — label propagation over the Function
+  CALLS graph, implemented in `tracegraph/clusters.py` (no extra
+  dependencies). At ingest, each function gets a `community`
+  property written back into Relate. Triage uses it as blast
+  radius: a change inside the failing test's own community is
+  more suspicious than one in a distant cluster. List them with
+  `python -m tracegraph.cli clusters`.
 
 ## Graph schema
 
@@ -54,7 +75,7 @@ graph LR
 | Node | Key properties | Comes from |
 |---|---|---|
 | `Test` | `name`, `file` | pytest-style `test_*` functions |
-| `Function` | `name`, `module`, `file` | AST parse of the repo |
+| `Function` | `name`, `module`, `file`, `community` | AST parse of the repo; `community` from label propagation at ingest |
 | `File` | `path` | repo tree / git history |
 | `Commit` | `hash`, `message`, `author`, `timestamp` | `git log` |
 | `Issue` | `id`, `title`, `body`, `status` | `issues.json` at repo root |
@@ -80,6 +101,20 @@ cd ..
 
 # 4. Or serve the triage tool to a coding agent over MCP:
 .venv/bin/python -m tracegraph.mcp_server graph.rl
+
+# Agent config (Claude Code / Cursor / Codex — stdio, repo root as cwd):
+#   { "mcpServers": { "tracegraph": {
+#       "command": "<repo>/.venv/bin/python",
+#       "args": ["-m", "tracegraph.mcp_server", "graph.rl"],
+#       "cwd": "<repo>" } } }
+# Then ask the agent: "what changed that could have broken
+# test_round_cents_half_up?" — it calls triage_failing_test and gets
+# the ranked culprits with evidence paths as JSON.
+#
+# Verify the round-trip without an agent (raw MCP over stdio):
+.venv/bin/python scripts/verify_mcp.py   # PASSED: top culprit is the
+#   planted breaking commit "Refactor rounding to built-in round()…"
+#   (score 1.0; the commit hash differs per materialized instance)
 ```
 
 Relate is **pinned to 1.5.0** (`relate-db==1.5.0`) — it is an
@@ -95,13 +130,17 @@ Fallback: Relate can serve the raw graph over MCP with no extra code —
 tracegraph/
   schema.py      node/edge definitions + MERGE statements
   ingest.py      repo -> Relate graph (AST + git log + issues)
-  triage.py      traversal + culprit ranking
+  clusters.py    label propagation over CALLS; writes Function.community
+  triage.py      shortest-path evidence + culprit ranking
   mcp_server.py  MCP tools: triage_failing_test, ingest_repo
-  cli.py         ingest / triage commands
+  cli.py         ingest / triage / clusters commands
 sample_repo/     the synthetic "ledgerlite" fixture (snapshots + issues)
 scripts/
   materialize_sample.py   snapshots -> a real git repo (sample_instance/)
   smoke_test.py           create/traverse smoke test for the Relate client
+  verify_mcp.py           end-to-end MCP stdio check: initialize,
+                          tools/list, tools/call triage_failing_test
+                          against the demo store (breaking commit #1)
 ```
 
 ## AI-use disclosure
