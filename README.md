@@ -29,9 +29,10 @@ theme *"Context, connected."*
 
 ## Demo
 
-<!-- TODO(build evenings): 1–2 minute demo video link here.
-     Beat: materialize the sample repo, run the suite (3 red tests),
-     ask TraceGraph, watch it walk the graph to the breaking commit. -->
+**[Watch the 2-minute demo](https://youtu.be/xOj7YSs-hV8)** — the
+sample repo materializes, the suite runs (3 red tests), and TraceGraph
+walks the graph to the breaking commit, ranked #1 with its evidence
+path.
 
 ## How it works
 
