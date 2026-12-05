@@ -241,5 +241,12 @@ def ingest(repo_path, db_path):
                 if os.path.basename(rel_path) in text:
                     run(schema.LINK_ABOUT, issue=issue["id"], path=rel_path)
 
+    # Communities: label propagation over the CALLS graph, written
+    # back onto Function nodes (see tracegraph/clusters.py).
+    from .clusters import compute_communities, write_back
+    communities = compute_communities(conn)
+    write_back(conn, communities)
+    counts["communities"] = len(set(communities.values()))
+
     conn.close()
     return counts

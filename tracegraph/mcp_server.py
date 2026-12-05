@@ -30,13 +30,19 @@ def _tools():
     from .ingest import ingest
     from .triage import triage_by_name
 
-    def triage_failing_test(test_name: str, db_path: str = DEFAULT_DB) -> str:
-        """Rank the changes most likely to have broken a failing test."""
-        return json.dumps(triage_by_name(db_path, test_name), indent=2)
+    def _db(db_path):
+        # Resolve at call time: main() sets TRACEGRAPH_DB from argv
+        # after these closures are defined, so a definition-time
+        # default would silently ignore a non-default store path.
+        return db_path or os.environ.get("TRACEGRAPH_DB", DEFAULT_DB)
 
-    def ingest_repo(repo_path: str, db_path: str = DEFAULT_DB) -> str:
+    def triage_failing_test(test_name: str, db_path: str | None = None) -> str:
+        """Rank the changes most likely to have broken a failing test."""
+        return json.dumps(triage_by_name(_db(db_path), test_name), indent=2)
+
+    def ingest_repo(repo_path: str, db_path: str | None = None) -> str:
         """(Re)build the TraceGraph graph for a repository."""
-        return json.dumps(ingest(repo_path, db_path), indent=2)
+        return json.dumps(ingest(repo_path, _db(db_path)), indent=2)
 
     return triage_failing_test, ingest_repo
 
